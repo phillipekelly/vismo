@@ -124,9 +124,15 @@ func (c *Client) GetResource(ctx context.Context, gvr schema.GroupVersionResourc
 	obj, err := ri.Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
 		slog.Debug("GET request failed", "err", err)
+	
+		if errors.IsNotFound(err) {
+			// return the original error so the CLI can format it like kubectl
+			return nil, err
+		}
+	
 		return nil, fmt.Errorf("get %s/%s in %q: %w", gvr.Resource, name, namespace, err)
 	}
-
+		
 	slog.Debug("GET request successful, storing in cache",
 		"resource_version", obj.GetResourceVersion(),
 		"uid", obj.GetUID(),

@@ -17,6 +17,7 @@ import (
 	"github.com/Veinar/vismo/internal/managedfields"
 	"github.com/Veinar/vismo/internal/output"
 	"github.com/Veinar/vismo/internal/source"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
 // Version is injected at build time via -ldflags "-X main.Version=<tag>".
@@ -123,7 +124,11 @@ func newGetCmd(cfg *config.Config) *cobra.Command {
 				slog.Info("fetching single resource", "gvr", gvr.String(), "name", name, "namespace", ns)
 				obj, err := client.GetResource(ctx, gvr, name, ns)
 				if err != nil {
-					return err
+					if k8serrors.IsNotFound(err) {
+						fmt.Fprintf(os.Stderr, "%s %q not found\n", gvr.Resource, name)
+						os.Exit(1)
+					}
+					return fmt.Errorf("get %s/%s in %q: %w", gvr.Resource, name, ns, err)
 				}
 				slog.Info("resource fetched",
 					"kind", obj.GetKind(),
